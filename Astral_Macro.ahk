@@ -6582,7 +6582,8 @@ NLPageMacro(x, y)
 
 ; Astral change log: newest first. Add a line here with every change.
 AstralChanges() {
-    return [["Dec 11 - Backgrounds and sharing", "New animations: Aurora, Rain and Starfield. Copy your look as a code and paste a friend's. Back up your settings."]
+    return [["Dec 11 - Updater fix", "The updater now always shows an error if an update fails, checks the downloaded version matches, and clears a read-only flag before replacing the script."]
+        , ["Dec 11 - Backgrounds and sharing", "New animations: Aurora, Rain and Starfield. Copy your look as a code and paste a friend's. Back up your settings."]
         , ["Dec 11 - Update test", "This entry showing up means the update from GitHub worked."]
         , ["Dec 11 - Updater", "The macro checks GitHub for a new version when it starts and asks before updating. There is also a Check button on this page."]
         , ["Dec 10 - Menu dragging", "Dragging the menu no longer repaints it on every mouse move. Animated backgrounds keep moving while you drag, and the menu draws once when you let go if nothing is animating."]
@@ -22573,7 +22574,7 @@ AXFontApply() {
 }
 
 ; ---- updates from GitHub (asks first; only ever reads from the repository below) ----
-AXVer() => 4
+AXVer() => 5
 AXRepo() => "marcoswatson1215-rgb/evade-macro"
 AXUpdateNow(*) => AXUpdateCheck(true)
 AXHttp(url) {
@@ -22598,6 +22599,7 @@ AXUpdateCheck(manual := false) {
             if manual
                 MsgBox("You already have the newest version (" AXVer() ").", "Astral Macro", "Iconi 262144")
         } else if (MsgBox("Version " remote " is available (you have " AXVer() ").`n`nUpdate now?", "Astral Macro", "YesNo Iconi 262144") = "Yes") {
+            manual := true       ; they chose to update, so show them any problem
             if A_IsCompiled {
                 Run("https://github.com/" AXRepo())
             } else {
@@ -22610,6 +22612,11 @@ AXUpdateCheck(manual := false) {
                 txt := FileRead(tmp, "UTF-8")
                 if (size < 100000 || !InStr(SubStr(txt, 1, 60), "#Requires AutoHotkey v2") || !InStr(txt, "AstralChanges()"))
                     throw Error("the downloaded file does not look like the macro")
+                if !RegExMatch(txt, "AXVer\(\) => (\d+)", &m) || Integer(m[1]) != remote
+                    throw Error("GitHub is still publishing version " remote " (it sent " (IsSet(m) && m ? m[1] : "an unknown version") "). Wait a few minutes and try again.")
+                if (SubStr(A_ScriptFullPath, -4) != ".ahk")
+                    throw Error("this copy is not running from an .ahk file, so it cannot replace itself: " A_ScriptFullPath)
+                try FileSetAttrib("-R", A_ScriptFullPath)
                 FileCopy(A_ScriptFullPath, A_ScriptFullPath ".bak", 1)
                 FileMove(tmp, A_ScriptFullPath, 1)
                 Reload()
@@ -22617,7 +22624,7 @@ AXUpdateCheck(manual := false) {
         }
     } catch as e {
         if manual
-            MsgBox("Could not check for updates.`n`n" e.Message, "Astral Macro", "Icon! 262144")
+            MsgBox("The update did not work.`n`n" e.Message, "Astral Macro", "Icon! 262144")
     }
     busy := false
 }
