@@ -2199,6 +2199,9 @@ FreezeRoblox(*) {
         return
     }
     FreezeActive := true
+    t0 := A_TickCount
+    if (FzMode = "single" && FzH)
+        FzArm(FzDur)                 ; the resume is timed from the pause itself, before anything is drawn or played
     FzLog("game paused, mode " FzMode)
     if (FzMode = "burst") {                                           ; the end of the first freeze is scheduled before anything is drawn or played
         FzCount := LagBurstCount
@@ -2228,14 +2231,8 @@ FreezeRoblox(*) {
         LblSet(StatusText, "Status: Freezing...")
         ; With a process handle the resume is handed to a Windows timer that calls NtResumeProcess itself, so it lands on time even
         ; when the script is busy drawing. The script only cleans up afterwards.
-        if (FzH) {
-            ntres := DllCall("GetProcAddress", "Ptr", DllCall("GetModuleHandle", "Str", "ntdll", "Ptr"), "AStr", "NtResumeProcess", "Ptr")
-            FzTimer := 0
-            if (!DllCall("CreateTimerQueueTimer", "Ptr*", &FzTimer, "Ptr", 0, "Ptr", ntres, "Ptr", FzH, "UInt", FzDur, "UInt", 0, "UInt", 0x20))
-                FzTimer := 0
-        }
-        FzEndTick := A_TickCount + FzDur
-        SetTimer(FreezeSingleDone, -(FzDur + (FzTimer ? 30 : 0)), 100)
+        FzEndTick := t0 + FzDur
+        SetTimer(FreezeSingleDone, -Max(1, FzDur + (FzTimer ? 30 : 0) - (A_TickCount - t0)), 100)
     }
 }
 
@@ -6582,7 +6579,8 @@ NLPageMacro(x, y)
 
 ; Astral change log: newest first. Add a line here with every change.
 AstralChanges() {
-    return [["Dec 11 - Updater fix", "The updater now always shows an error if an update fails, checks the downloaded version matches, and clears a read-only flag before replacing the script."]
+    return [["Dec 11 - Lag switch timing", "The single freeze now starts its resume timer the instant the game is paused, before any screen effect or sound. Freeze lengths no longer grow by however long the effects take to draw."]
+        , ["Dec 11 - Updater fix", "The updater now always shows an error if an update fails, checks the downloaded version matches, and clears a read-only flag before replacing the script."]
         , ["Dec 11 - Backgrounds and sharing", "New animations: Aurora, Rain and Starfield. Copy your look as a code and paste a friend's. Back up your settings."]
         , ["Dec 11 - Update test", "This entry showing up means the update from GitHub worked."]
         , ["Dec 11 - Updater", "The macro checks GitHub for a new version when it starts and asks before updating. There is also a Check button on this page."]
@@ -22574,7 +22572,7 @@ AXFontApply() {
 }
 
 ; ---- updates from GitHub (asks first; only ever reads from the repository below) ----
-AXVer() => 5
+AXVer() => 6
 AXRepo() => "marcoswatson1215-rgb/evade-macro"
 AXUpdateNow(*) => AXUpdateCheck(true)
 AXHttp(url) {
