@@ -6582,7 +6582,8 @@ NLPageMacro(x, y)
 
 ; Astral change log: newest first. Add a line here with every change.
 AstralChanges() {
-    return [["Dec 11 - Updater", "The macro checks GitHub for a new version when it starts and asks before updating. There is also a Check button on this page."]
+    return [["Dec 11 - Update test", "This entry showing up means the update from GitHub worked."]
+        , ["Dec 11 - Updater", "The macro checks GitHub for a new version when it starts and asks before updating. There is also a Check button on this page."]
         , ["Dec 10 - Menu dragging", "Dragging the menu no longer repaints it on every mouse move. Animated backgrounds keep moving while you drag, and the menu draws once when you let go if nothing is animating."]
         , ["Dec 10 - Designs", "Added seven colour designs: Ocean, Forest, Sunset, Lavender, Gold, Candy and Mono. Pick them under Misc > Presets > Design."]
         , ["Dec 10 - Change log", "This page now lists what has changed in the macro."]
@@ -22543,7 +22544,7 @@ AXFontApply() {
 }
 
 ; ---- updates from GitHub (asks first; only ever reads from the repository below) ----
-AXVer() => 2
+AXVer() => 3
 AXRepo() => "marcoswatson1215-rgb/evade-macro"
 AXUpdateNow(*) => AXUpdateCheck(true)
 AXHttp(url) {
