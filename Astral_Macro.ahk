@@ -6582,7 +6582,8 @@ NLPageMacro(x, y)
 
 ; Astral change log: newest first. Add a line here with every change.
 AstralChanges() {
-    return [["Dec 11 - Update test", "This entry showing up means the update from GitHub worked."]
+    return [["Dec 11 - Backgrounds and sharing", "New animations: Aurora, Rain and Starfield. Copy your look as a code and paste a friend's. Back up your settings."]
+        , ["Dec 11 - Update test", "This entry showing up means the update from GitHub worked."]
         , ["Dec 11 - Updater", "The macro checks GitHub for a new version when it starts and asks before updating. There is also a Check button on this page."]
         , ["Dec 10 - Menu dragging", "Dragging the menu no longer repaints it on every mouse move. Animated backgrounds keep moving while you drag, and the menu draws once when you let go if nothing is animating."]
         , ["Dec 10 - Designs", "Added seven colour designs: Ocean, Forest, Sunset, Lavender, Gold, Candy and Mono. Pick them under Misc > Presets > Design."]
@@ -22434,6 +22435,28 @@ AXDrawBg(sw) {
                     ox := nx, oy := ny
                 }
             }
+        case 5:    ; aurora
+            Loop 3 {
+                lay := A_Index, cs := w / 30
+                Loop 30 {
+                    cx := x + (A_Index - 1) * cs
+                    top := y + h * 0.12 + 40 * Sin(t * 0.8 + A_Index * 0.35 + lay * 1.7)
+                    NLRR(cx, top, cs + 1, h * 0.35 + 30 * Sin(t * 0.5 + A_Index * 0.2 + lay), 0, NLHexCol(c[Mod(lay, 2) ? "c1" : "c2"], 26))
+                }
+            }
+        case 6:    ; rain
+            tt := A_TickCount * c["speed"] / 1000
+            Loop 60 {
+                i := A_Index
+                py := y + Mod(tt * (40 + Mod(i * 13, 50)) + i * 57, h + 20) - 10
+                px := x + Mod(i * 83, w)
+                NLLine(px, py, px - 3, py + 14, NLHexCol(c[Mod(i, 2) ? "c1" : "c2"], 120))
+            }
+        case 7:    ; starfield
+            Loop 70 {
+                i := A_Index
+                NLDisc(x + Mod(i * 137, w), y + Mod(i * 89, h), 0.8 + Mod(i, 3) * 0.5, NLHexCol(c[Mod(i, 5) ? "c1" : "c2"], Round(80 + 120 * Abs(Sin(t * 3 + i)))))
+            }
     }
     DllCall("gdiplus\GdipResetClip", "Ptr", NLG)
     if (c["anim"] > 1 || (pic && pic.moving))
@@ -22460,7 +22483,7 @@ AXRows() {
         return 0
     }
     static colours := AXList(names, current, (i) => (ApplyAccentColor(hex[i]), NLRequest()))
-    static anims := AXList(["Off", "Colour drift", "Particles", "Waves"], () => AXCfg()["anim"], (i) => AXSet("anim", i))
+    static anims := AXList(["Off", "Colour drift", "Particles", "Waves", "Aurora", "Rain", "Starfield"], () => AXCfg()["anim"], (i) => AXSet("anim", i))
     c := AXCfg()
     AXDesignRows()
     SPSection("Custom background")
@@ -22472,10 +22495,16 @@ AXRows() {
     SPSliderRow("s_axspd", "Animation speed", 1, 20, c["speed"], AXSet.Bind("speed"))
     SPSwatchRow("c_ax1", "Animation colour 1", c["c1"], AXColor.Bind("c1"))
     SPSwatchRow("c_ax2", "Animation colour 2", c["c2"], AXColor.Bind("c2"))
+    SPSection("Share and back up")
+    SPButtonRow("b_axshare", "Copy my look as a code", "Copy", AXShareCopy)
+    SPButtonRow("b_axload", "Use a look code from the clipboard", "Paste", AXShareLoad)
+    SPButtonRow("b_axbak", "Back up all settings", "Back up", AXBackup)
+    SPButtonRow("b_axbakdir", "Open the backups folder", "Open", AXOpenBackups)
 }
 
 AXDesignRows() {
-    static fonts := ["Default", "Bahnschrift", "Calibri", "Candara", "Corbel", "Trebuchet MS", "Verdana", "Century Gothic", "Georgia", "Consolas", "Cascadia Code", "Comic Sans MS", "Segoe Print", "Ink Free", "Impact", "Custom file"]
+    static fonts := AXFontNames()
+    static unusedFonts := ["Default", "Bahnschrift", "Calibri", "Candara", "Corbel", "Trebuchet MS", "Verdana", "Century Gothic", "Georgia", "Consolas", "Cascadia Code", "Comic Sans MS", "Segoe Print", "Ink Free", "Impact", "Custom file"]
     static list := AXList(fonts, AXFontIndex.Bind(fonts), (i) => AXSetFont(fonts[i]))
     c := AXCfg()
     SPSection("Design")
@@ -22544,7 +22573,7 @@ AXFontApply() {
 }
 
 ; ---- updates from GitHub (asks first; only ever reads from the repository below) ----
-AXVer() => 3
+AXVer() => 4
 AXRepo() => "marcoswatson1215-rgb/evade-macro"
 AXUpdateNow(*) => AXUpdateCheck(true)
 AXHttp(url) {
@@ -22591,4 +22620,60 @@ AXUpdateCheck(manual := false) {
             MsgBox("Could not check for updates.`n`n" e.Message, "Astral Macro", "Icon! 262144")
     }
     busy := false
+}
+
+AXFontNames() => ["Default", "Bahnschrift", "Calibri", "Candara", "Corbel", "Trebuchet MS", "Verdana", "Century Gothic", "Georgia", "Consolas", "Cascadia Code", "Comic Sans MS", "Segoe Print", "Ink Free", "Impact", "Custom file"]
+
+; look codes hold only colours, numbers and a font name (never file paths or anything that runs)
+AXShareCopy(*) {
+    c := AXCfg()
+    out := "ASTRAL1"
+    for k in ["vis", "anim", "speed", "c1", "c2", "font", "size", "round", "card"]
+        out .= ";" k "=" c[k]
+    A_Clipboard := out
+    MsgBox("Copied. Send it to a friend; they choose Paste in the same menu.`n`n" out, "Astral Macro", "Iconi 262144")
+}
+AXShareLoad(*) {
+    ranges := Map("vis", [10, 100], "anim", [1, 7], "speed", [1, 20], "size", [11, 16], "round", [0, 20], "card", [20, 100])
+    got := Map()
+    parts := StrSplit(Trim(A_Clipboard), ";")
+    if (parts.Length < 2 || parts[1] != "ASTRAL1")
+        return MsgBox("The clipboard does not hold an Astral look code.", "Astral Macro", "Icon! 262144")
+    loop parts.Length - 1 {
+        kv := StrSplit(parts[A_Index + 1], "=", , 2)
+        if (kv.Length != 2)
+            continue
+        k := kv[1], v := kv[2]
+        if (ranges.Has(k) && RegExMatch(v, "^\d{1,3}$") && Integer(v) >= ranges[k][1] && Integer(v) <= ranges[k][2])
+            got[k] := Integer(v)
+        else if ((k = "c1" || k = "c2") && RegExMatch(v, "^[0-9A-Fa-f]{6}$"))
+            got[k] := StrUpper(v)
+        else if (k = "font") {
+            for nm in AXFontNames()
+                if (nm = v && v != "Custom file")
+                    got[k] := v
+        }
+    }
+    if !got.Count
+        return MsgBox("That code had nothing usable in it.", "Astral Macro", "Icon! 262144")
+    for k, v in got
+        AXSet(k, v)
+    AXFontApply()
+    NLRequest()
+    MsgBox("Applied " got.Count " settings.", "Astral Macro", "Iconi 262144")
+}
+AXBackup(*) {
+    global AppDir
+    dest := AppDir "\backups\" FormatTime(, "yyyy-MM-dd_HHmm")
+    try {
+        DirCreate(dest)
+        DirCopy(AppDir "\configs", dest, 1)
+        MsgBox("Settings saved to:`n" dest, "Astral Macro", "Iconi 262144")
+    } catch as e
+        MsgBox("Could not back up.`n`n" e.Message, "Astral Macro", "Icon! 262144")
+}
+AXOpenBackups(*) {
+    global AppDir
+    DirCreate(AppDir "\backups")
+    Run(AppDir "\backups")
 }
