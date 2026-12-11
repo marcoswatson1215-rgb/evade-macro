@@ -19,6 +19,7 @@ SetWinDelay(-1)
 SetControlDelay(-1)
 SendMode("Input")
 OnExit(FzOnExit)          ; never leave the game paused when the script closes or reloads
+SetTimer(AXUpdateCheck, -8000)     ; look for a new version on GitHub a few seconds after starting
 
 Global RawMouseDeltaX := 0
 Global StrafeMouseThreshold := 1
@@ -6581,17 +6582,20 @@ NLPageMacro(x, y)
 
 ; Astral change log: newest first. Add a line here with every change.
 AstralChanges() {
-    return [["Dec 9 - Menu dragging", "Dragging the menu no longer repaints it on every mouse move. Animated backgrounds keep moving while you drag, and the menu draws once when you let go if nothing is animating."]
-        , ["Dec 9 - Designs", "Added seven colour designs: Ocean, Forest, Sunset, Lavender, Gold, Candy and Mono. Pick them under Misc > Presets > Design."]
-        , ["Dec 9 - Change log", "This page now lists what has changed in the macro."]
-        , ["Dec 9 - Lag switch", "Tries to unpause Roblox when the script closes or reloads. Hold to freeze releases after 10 seconds. Tick mode freeze lengths are timed more steadily."]
-        , ["Dec 9 - Design", "Renamed to Astral Macro. New menu fonts, text size, card roundness and solidness."]
-        , ["Dec 9 - Background", "Picture or GIF backgrounds, three animations, quick accent colours and custom animation colours."]
-        , ["Dec 9 - Fix", "Added the missing Astral page that caused an error."]]
+    return [["Dec 11 - Updater", "The macro checks GitHub for a new version when it starts and asks before updating. There is also a Check button on this page."]
+        , ["Dec 10 - Menu dragging", "Dragging the menu no longer repaints it on every mouse move. Animated backgrounds keep moving while you drag, and the menu draws once when you let go if nothing is animating."]
+        , ["Dec 10 - Designs", "Added seven colour designs: Ocean, Forest, Sunset, Lavender, Gold, Candy and Mono. Pick them under Misc > Presets > Design."]
+        , ["Dec 10 - Change log", "This page now lists what has changed in the macro."]
+        , ["Dec 10 - Lag switch", "Tries to unpause Roblox when the script closes or reloads. Hold to freeze releases after 10 seconds. Tick mode freeze lengths are timed more steadily."]
+        , ["Dec 10 - Design", "Renamed to Astral Macro. New menu fonts, text size, card roundness and solidness."]
+        , ["Dec 10 - Background", "Picture or GIF backgrounds, three animations, quick accent colours and custom animation colours."]
+        , ["Dec 10 - Fix", "Added the missing Astral page that caused an error."]]
 }
 
 SPPageAstral()
 {
+    SPSection("Updates")
+    SPButtonRow("b_axupd", "Version " AXVer() " - look for a new one", "Check", AXUpdateNow)
     SPSection("What changed")
     for e in AstralChanges()
         SPParaCard(e[1] "`n" e[2], 46 + 20 * Ceil(StrLen(e[2]) / 50))
@@ -22536,4 +22540,54 @@ AXFontApply() {
     NLFontH := AXFont("Segoe UI", 17, 1)
     NLFontLogo := AXFont("Segoe UI Black", 15, 0)
     SPBgKey := "", SPHdrKey := "", SPNavKey := "", SPHdrDue := true
+}
+
+; ---- updates from GitHub (asks first; only ever reads from the repository below) ----
+AXVer() => 2
+AXRepo() => "marcoswatson1215-rgb/evade-macro"
+AXUpdateNow(*) => AXUpdateCheck(true)
+AXHttp(url) {
+    req := ComObject("WinHttp.WinHttpRequest.5.1")
+    req.SetTimeouts(5000, 5000, 10000, 30000)
+    req.Open("GET", url, false)
+    req.SetRequestHeader("User-Agent", "AstralMacro")
+    req.Send()
+    if (req.Status != 200)
+        throw Error("GitHub answered " req.Status)
+    return req
+}
+AXUpdateCheck(manual := false) {
+    static busy := false
+    if busy
+        return
+    busy := true
+    try {
+        base := "https://raw.githubusercontent.com/" AXRepo() "/main/"
+        remote := Integer(Trim(AXHttp(base "version.txt?t=" A_TickCount).ResponseText, " `t`r`n" Chr(0xFEFF)))
+        if (remote <= AXVer()) {
+            if manual
+                MsgBox("You already have the newest version (" AXVer() ").", "Astral Macro", "Iconi 262144")
+        } else if (MsgBox("Version " remote " is available (you have " AXVer() ").`n`nUpdate now?", "Astral Macro", "YesNo Iconi 262144") = "Yes") {
+            if A_IsCompiled {
+                Run("https://github.com/" AXRepo())
+            } else {
+                tmp := A_Temp "\astral_new.ahk"
+                body := AXHttp(base "Astral_Macro.ahk?t=" A_TickCount).ResponseBody
+                size := body.MaxIndex() + 1
+                f := FileOpen(tmp, "w")
+                f.RawWrite(NumGet(ComObjValue(body), 8 + A_PtrSize, "Ptr"), size)
+                f.Close()
+                txt := FileRead(tmp, "UTF-8")
+                if (size < 100000 || !InStr(SubStr(txt, 1, 60), "#Requires AutoHotkey v2") || !InStr(txt, "AstralChanges()"))
+                    throw Error("the downloaded file does not look like the macro")
+                FileCopy(A_ScriptFullPath, A_ScriptFullPath ".bak", 1)
+                FileMove(tmp, A_ScriptFullPath, 1)
+                Reload()
+            }
+        }
+    } catch as e {
+        if manual
+            MsgBox("Could not check for updates.`n`n" e.Message, "Astral Macro", "Icon! 262144")
+    }
+    busy := false
 }
